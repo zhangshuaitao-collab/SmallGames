@@ -1,0 +1,1040 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>找出不合理的地方 - Find Abnormal Game</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Arial', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .game-container {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+            padding: 30px;
+            max-width: 1000px;
+            width: 100%;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        .title {
+            color: #333;
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.1);
+        }
+
+        .subtitle {
+            color: #666;
+            font-size: 1.2em;
+        }
+
+        .game-info {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 10px;
+        }
+
+        .score, .timer, .found-count {
+            font-size: 1.3em;
+            font-weight: bold;
+        }
+
+        .score {
+            color: #28a745;
+        }
+
+        .timer {
+            color: #dc3545;
+        }
+
+        .found-count {
+            color: #007bff;
+        }
+
+        .game-area {
+            position: relative;
+            margin: 20px auto;
+            border: 3px solid #ddd;
+            border-radius: 15px;
+            overflow: hidden;
+            background: #f0f0f0;
+            max-width: 800px;
+        }
+
+        .game-image {
+            width: 100%;
+            height: 500px;
+            background: linear-gradient(45deg, #ff9a9e 0%, #fecfef 50%, #fecfef 100%);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .abnormal-item {
+            position: absolute;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            z-index: 10;
+        }
+
+        .abnormal-item:hover {
+            transform: scale(1.1);
+            filter: brightness(1.2);
+        }
+
+        .abnormal-item.found {
+            animation: found-animation 0.8s ease-out;
+            pointer-events: none;
+        }
+
+        @keyframes found-animation {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.5); }
+            100% { transform: scale(1); opacity: 0.7; }
+        }
+
+        .click-effect {
+            position: absolute;
+            width: 30px;
+            height: 30px;
+            border: 3px solid #ff4757;
+            border-radius: 50%;
+            pointer-events: none;
+            animation: click-ripple 0.6s ease-out forwards;
+        }
+
+        @keyframes click-ripple {
+            0% {
+                transform: scale(0);
+                opacity: 1;
+            }
+            100% {
+                transform: scale(2);
+                opacity: 0;
+            }
+        }
+
+        .controls {
+            text-align: center;
+            margin-top: 20px;
+        }
+
+        .btn {
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            color: white;
+            border: none;
+            padding: 12px 25px;
+            font-size: 1.1em;
+            border-radius: 25px;
+            cursor: pointer;
+            margin: 0 10px;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(0,0,0,0.3);
+        }
+
+        .message {
+            text-align: center;
+            margin-top: 20px;
+            padding: 15px;
+            border-radius: 10px;
+            font-size: 1.2em;
+            font-weight: bold;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+
+        .message.show {
+            opacity: 1;
+        }
+
+        .message.success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+
+        .message.error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+
+        .message.complete {
+            background: #fff3cd;
+            color: #856404;
+            border: 1px solid #ffeaa7;
+        }
+
+        /* 游戏场景中的元素 */
+        .room {
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(to bottom, 
+                #87CEEB 0%, 
+                #B6E5FF 30%, 
+                #87CEEB 50%, 
+                #6FA8DC 60%, 
+                #7CB342 60%, 
+                #4A7C59 80%, 
+                #388E3C 100%);
+            position: relative;
+        }
+
+        .sun {
+            position: absolute;
+            top: 20px;
+            right: 50px;
+            width: 60px;
+            height: 60px;
+            background: radial-gradient(circle at 30% 30%, #FFF700, #FFD700, #FFA500);
+            border-radius: 50%;
+            box-shadow: 0 0 30px rgba(255, 215, 0, 0.8), inset 0 0 10px rgba(255, 255, 255, 0.3);
+        }
+        
+        .sun::before {
+            content: '';
+            position: absolute;
+            top: 10px;
+            left: 15px;
+            width: 12px;
+            height: 12px;
+            background: rgba(255, 255, 255, 0.6);
+            border-radius: 50%;
+        }
+
+        .cloud {
+            position: absolute;
+            background: linear-gradient(135deg, #ffffff 0%, #f0f8ff 50%, #e6f3ff 100%);
+            border-radius: 50px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1), inset 0 1px 0 rgba(255,255,255,0.8);
+        }
+        
+        .cloud::before {
+            content: '';
+            position: absolute;
+            background: linear-gradient(135deg, #ffffff 0%, #f0f8ff 100%);
+            border-radius: 50%;
+        }
+        
+        .cloud::after {
+            content: '';
+            position: absolute;
+            background: linear-gradient(135deg, #ffffff 0%, #f0f8ff 100%);
+            border-radius: 50%;
+        }
+
+        .cloud1 {
+            top: 40px;
+            left: 100px;
+            width: 80px;
+            height: 40px;
+        }
+        
+        .cloud1::before {
+            top: -15px;
+            left: 10px;
+            width: 35px;
+            height: 35px;
+        }
+        
+        .cloud1::after {
+            top: -10px;
+            right: 15px;
+            width: 25px;
+            height: 25px;
+        }
+
+        .cloud2 {
+            top: 60px;
+            left: 300px;
+            width: 100px;
+            height: 50px;
+        }
+        
+        .cloud2::before {
+            top: -20px;
+            left: 15px;
+            width: 45px;
+            height: 45px;
+        }
+        
+        .cloud2::after {
+            top: -15px;
+            right: 10px;
+            width: 35px;
+            height: 35px;
+        }
+
+        .tree {
+            position: absolute;
+            bottom: 0;
+        }
+
+        .tree-trunk {
+            width: 20px;
+            height: 80px;
+            background: linear-gradient(90deg, #654321 0%, #8B4513 50%, #A0522D 100%);
+            margin: 0 auto;
+            border-radius: 2px;
+            box-shadow: inset -3px 0 5px rgba(0,0,0,0.3), 2px 0 5px rgba(0,0,0,0.2);
+        }
+        
+        .tree-trunk::before {
+            content: '';
+            position: absolute;
+            top: 20px;
+            left: -2px;
+            width: 6px;
+            height: 15px;
+            background: linear-gradient(90deg, #654321, #8B4513);
+            border-radius: 3px;
+        }
+        
+        .tree-trunk::after {
+            content: '';
+            position: absolute;
+            top: 45px;
+            right: -3px;
+            width: 8px;
+            height: 12px;
+            background: linear-gradient(90deg, #654321, #8B4513);
+            border-radius: 4px;
+        }
+
+        .tree-leaves {
+            width: 80px;
+            height: 80px;
+            background: radial-gradient(circle at 40% 40%, #32CD32, #228B22, #006400);
+            border-radius: 50%;
+            margin-bottom: -20px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.3), inset 5px -5px 10px rgba(0,0,0,0.2);
+        }
+        
+        .tree-leaves::before {
+            content: '';
+            position: absolute;
+            top: 5px;
+            right: 15px;
+            width: 25px;
+            height: 25px;
+            background: radial-gradient(circle, #32CD32, #228B22);
+            border-radius: 50%;
+        }
+        
+        .tree-leaves::after {
+            content: '';
+            position: absolute;
+            bottom: 10px;
+            left: 10px;
+            width: 20px;
+            height: 20px;
+            background: radial-gradient(circle, #32CD32, #228B22);
+            border-radius: 50%;
+        }
+
+        .house {
+            position: absolute;
+            bottom: 0;
+            left: 200px;
+            width: 150px;
+            height: 120px;
+        }
+
+        .house-base {
+            width: 100%;
+            height: 80px;
+            background: linear-gradient(135deg, #F4E4BC 0%, #DEB887 50%, #CD853F 100%);
+            border: 3px solid #8B7355;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.3), inset 0 2px 0 rgba(255,255,255,0.2);
+        }
+        
+        .house-base::before {
+            content: '';
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            right: 10px;
+            height: 2px;
+            background: rgba(255,255,255,0.3);
+        }
+
+        .house-roof {
+            width: 0;
+            height: 0;
+            border-left: 77px solid transparent;
+            border-right: 77px solid transparent;
+            border-bottom: 40px solid #8B4513;
+            margin-bottom: -2px;
+            filter: drop-shadow(0 5px 10px rgba(0,0,0,0.4));
+        }
+        
+        .house-roof::before {
+            content: '';
+            position: absolute;
+            top: 5px;
+            left: -70px;
+            width: 0;
+            height: 0;
+            border-left: 70px solid transparent;
+            border-right: 70px solid transparent;
+            border-bottom: 35px solid #A0522D;
+        }
+
+        .door {
+            position: absolute;
+            bottom: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 30px;
+            height: 50px;
+            background: linear-gradient(180deg, #8B4513 0%, #654321 50%, #4A4A4A 100%);
+            border-radius: 15px 15px 0 0;
+            box-shadow: inset -3px 0 5px rgba(0,0,0,0.4), 0 0 10px rgba(0,0,0,0.3);
+        }
+        
+        .door::before {
+            content: '';
+            position: absolute;
+            top: 20px;
+            right: 3px;
+            width: 4px;
+            height: 4px;
+            background: #FFD700;
+            border-radius: 50%;
+            box-shadow: 0 0 3px #FFA500;
+        }
+        
+        .door::after {
+            content: '';
+            position: absolute;
+            top: 10px;
+            left: 5px;
+            right: 5px;
+            height: 2px;
+            background: rgba(139, 69, 19, 0.6);
+            border-radius: 1px;
+        }
+
+        .window {
+            position: absolute;
+            top: 20px;
+            width: 25px;
+            height: 25px;
+            background: linear-gradient(135deg, #B0E0E6 0%, #87CEEB 50%, #4682B4 100%);
+            border: 3px solid #2F4F4F;
+            box-shadow: inset 0 0 8px rgba(255,255,255,0.3), 0 2px 5px rgba(0,0,0,0.3);
+        }
+        
+        .window::before {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 0;
+            right: 0;
+            height: 1px;
+            background: #2F4F4F;
+        }
+        
+        .window::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            left: 50%;
+            width: 1px;
+            background: #2F4F4F;
+        }
+
+        .window-left {
+            left: 20px;
+        }
+
+        .window-right {
+            right: 20px;
+        }
+
+        .car {
+            position: absolute;
+            bottom: 20px;
+            right: 100px;
+            width: 120px;
+            height: 50px;
+        }
+
+        .car-body {
+            width: 100px;
+            height: 30px;
+            background: linear-gradient(135deg, #FF6347 0%, #FF4500 50%, #DC143C 100%);
+            border-radius: 8px;
+            margin-bottom: 5px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.3), inset 0 2px 0 rgba(255,255,255,0.2);
+        }
+        
+        .car-body::before {
+            content: '';
+            position: absolute;
+            top: 3px;
+            left: 10px;
+            width: 15px;
+            height: 8px;
+            background: linear-gradient(135deg, #87CEEB, #4682B4);
+            border-radius: 2px;
+            border: 1px solid #2F4F4F;
+        }
+        
+        .car-body::after {
+            content: '';
+            position: absolute;
+            top: 3px;
+            right: 10px;
+            width: 15px;
+            height: 8px;
+            background: linear-gradient(135deg, #87CEEB, #4682B4);
+            border-radius: 2px;
+            border: 1px solid #2F4F4F;
+        }
+
+        .car-wheel {
+            width: 20px;
+            height: 20px;
+            background: radial-gradient(circle, #666 0%, #333 50%, #000 100%);
+            border-radius: 50%;
+            position: absolute;
+            bottom: -10px;
+            border: 2px solid #222;
+            box-shadow: 0 3px 8px rgba(0,0,0,0.5), inset 0 2px 0 rgba(255,255,255,0.1);
+        }
+        
+        .car-wheel::before {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 8px;
+            height: 8px;
+            background: radial-gradient(circle, #888, #444);
+            border-radius: 50%;
+            border: 1px solid #222;
+        }
+
+        .car-wheel-left {
+            left: 10px;
+        }
+
+        .car-wheel-right {
+            right: 10px;
+        }
+
+        /* 不合理的元素 */
+        .fish {
+            position: absolute;
+            top: 100px;
+            left: 400px;
+            width: 45px;
+            height: 30px;
+            background: linear-gradient(135deg, #FF7F50 0%, #FF6347 50%, #FF4500 100%);
+            border-radius: 0 60% 60% 60%;
+            box-shadow: 0 3px 8px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.3);
+            animation: float 2s ease-in-out infinite;
+        }
+        
+        @keyframes float {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-5px); }
+        }
+
+        .fish::before {
+            content: '';
+            position: absolute;
+            right: -12px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 0;
+            height: 0;
+            border-top: 10px solid transparent;
+            border-bottom: 10px solid transparent;
+            border-left: 18px solid #FF6347;
+            filter: drop-shadow(2px 2px 3px rgba(0,0,0,0.2));
+        }
+        
+        .fish::after {
+            content: '';
+            position: absolute;
+            top: 8px;
+            left: 8px;
+            width: 6px;
+            height: 6px;
+            background: #000;
+            border-radius: 50%;
+            box-shadow: inset 1px 1px 0 rgba(255,255,255,0.5);
+        }
+
+        .ufo {
+            position: absolute;
+            top: 80px;
+            left: 600px;
+            width: 65px;
+            height: 32px;
+            background: linear-gradient(135deg, #E6E6FA 0%, #C0C0C0 50%, #808080 100%);
+            border-radius: 50%;
+            box-shadow: 0 0 20px #00FF00, 0 5px 15px rgba(0,0,0,0.3), inset 0 2px 0 rgba(255,255,255,0.4);
+            animation: hover 3s ease-in-out infinite;
+        }
+        
+        @keyframes hover {
+            0%, 100% { transform: translateY(0px) rotate(0deg); }
+            33% { transform: translateY(-3px) rotate(1deg); }
+            66% { transform: translateY(2px) rotate(-1deg); }
+        }
+
+        .ufo::before {
+            content: '';
+            position: absolute;
+            top: -12px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 35px;
+            height: 24px;
+            background: linear-gradient(135deg, #F0F0F0 0%, #C0C0C0 50%, #808080 100%);
+            border-radius: 50%;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.2), inset 0 1px 0 rgba(255,255,255,0.5);
+        }
+        
+        .ufo::after {
+            content: '👽';
+            position: absolute;
+            top: -8px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 12px;
+        }
+
+        .penguin {
+            position: absolute;
+            bottom: 30px;
+            left: 50px;
+            width: 35px;
+            height: 45px;
+            background: linear-gradient(135deg, #2F2F2F 0%, #000 50%, #1A1A1A 100%);
+            border-radius: 50% 50% 50% 50% / 65% 65% 35% 35%;
+            box-shadow: 0 3px 8px rgba(0,0,0,0.4), inset -2px 0 5px rgba(255,255,255,0.1);
+            animation: waddle 4s ease-in-out infinite;
+        }
+        
+        @keyframes waddle {
+            0%, 100% { transform: rotate(0deg); }
+            25% { transform: rotate(2deg); }
+            75% { transform: rotate(-2deg); }
+        }
+
+        .penguin::before {
+            content: '';
+            position: absolute;
+            top: 8px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 22px;
+            height: 28px;
+            background: linear-gradient(135deg, #FFFFFF 0%, #F5F5F5 100%);
+            border-radius: 50%;
+            box-shadow: inset 0 2px 3px rgba(0,0,0,0.1);
+        }
+        
+        .penguin::after {
+            content: '';
+            position: absolute;
+            top: 3px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 8px;
+            height: 8px;
+            background: linear-gradient(45deg, #FFA500, #FF8C00);
+            clip-path: polygon(50% 0%, 0% 100%, 100% 100%);
+        }
+
+        .cactus {
+            position: absolute;
+            bottom: 0;
+            right: 300px;
+            width: 24px;
+            height: 65px;
+            background: linear-gradient(90deg, #228B22 0%, #32CD32 50%, #228B22 100%);
+            border-radius: 12px;
+            box-shadow: inset -3px 0 5px rgba(0,0,0,0.2), 2px 0 8px rgba(0,0,0,0.3);
+        }
+        
+        .cactus::before {
+            content: '';
+            position: absolute;
+            top: 20px;
+            left: -16px;
+            width: 16px;
+            height: 32px;
+            background: linear-gradient(90deg, #228B22 0%, #32CD32 50%, #228B22 100%);
+            border-radius: 8px;
+            box-shadow: inset -2px 0 3px rgba(0,0,0,0.2);
+        }
+        
+        .cactus::after {
+            content: '';
+            position: absolute;
+            top: 15px;
+            left: 2px;
+            width: 2px;
+            height: 8px;
+            background: repeating-linear-gradient(to bottom, #006400 0px, #006400 2px, transparent 2px, transparent 4px);
+            border-radius: 1px;
+            box-shadow: 4px 0 0 #006400, 8px 0 0 #006400, 12px 0 0 #006400, 16px 0 0 #006400;
+        }
+
+        .snowman {
+            position: absolute;
+            bottom: 0;
+            left: 500px;
+            width: 40px;
+            height: 80px;
+        }
+
+        .snowman-base {
+            width: 42px;
+            height: 42px;
+            background: radial-gradient(circle at 30% 30%, #FFFFFF 0%, #F0F8FF 70%, #E0E6F0 100%);
+            border-radius: 50%;
+            border: 2px solid #D3D3D3;
+            position: absolute;
+            bottom: 0;
+            box-shadow: 0 3px 8px rgba(0,0,0,0.2), inset 0 2px 0 rgba(255,255,255,0.8);
+        }
+        
+        .snowman-base::before {
+            content: '';
+            position: absolute;
+            top: 8px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 4px;
+            height: 4px;
+            background: #333;
+            border-radius: 50%;
+            box-shadow: 0 8px 0 #333, 0 16px 0 #333;
+        }
+
+        .snowman-head {
+            width: 32px;
+            height: 32px;
+            background: radial-gradient(circle at 30% 30%, #FFFFFF 0%, #F0F8FF 70%, #E0E6F0 100%);
+            border-radius: 50%;
+            border: 2px solid #D3D3D3;
+            position: absolute;
+            bottom: 35px;
+            left: 5px;
+            box-shadow: 0 3px 8px rgba(0,0,0,0.2), inset 0 2px 0 rgba(255,255,255,0.8);
+        }
+        
+        .snowman-head::before {
+            content: '';
+            position: absolute;
+            top: 8px;
+            left: 8px;
+            width: 3px;
+            height: 3px;
+            background: #333;
+            border-radius: 50%;
+            box-shadow: 8px 0 0 #333;
+        }
+        
+        .snowman-head::after {
+            content: '';
+            position: absolute;
+            top: 15px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 6px;
+            height: 3px;
+            background: #FF4500;
+            clip-path: polygon(0% 50%, 100% 0%, 100% 100%);
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <div class="header">
+            <h1 class="title">找出不合理的地方</h1>
+            <p class="subtitle">仔细观察图片，点击你认为不合理的元素！</p>
+        </div>
+
+        <div class="game-info">
+            <div class="score">得分: <span id="score">0</span></div>
+            <div class="timer">时间: <span id="timer">60</span>s</div>
+            <div class="found-count">已找到: <span id="found">0</span>/6</div>
+        </div>
+
+        <div class="game-area">
+            <div class="game-image">
+                <div class="room">
+                    <!-- 正常元素 -->
+                    <div class="sun"></div>
+                    <div class="cloud cloud1"></div>
+                    <div class="cloud cloud2"></div>
+                    
+                    <div class="tree" style="left: 50px;">
+                        <div class="tree-leaves"></div>
+                        <div class="tree-trunk"></div>
+                    </div>
+                    
+                    <div class="house">
+                        <div class="house-roof"></div>
+                        <div class="house-base">
+                            <div class="window window-left"></div>
+                            <div class="window window-right"></div>
+                            <div class="door"></div>
+                        </div>
+                    </div>
+
+                    <div class="car">
+                        <div class="car-body"></div>
+                        <div class="car-wheel car-wheel-left"></div>
+                        <div class="car-wheel car-wheel-right"></div>
+                    </div>
+
+                    <!-- 不合理元素 -->
+                    <div class="fish abnormal-item" data-id="1" title="天空中的鱼"></div>
+                    <div class="ufo abnormal-item" data-id="2" title="UFO飞碟"></div>
+                    <div class="penguin abnormal-item" data-id="3" title="热带地区的企鹅"></div>
+                    <div class="cactus abnormal-item" data-id="4" title="草地上的仙人掌"></div>
+                    <div class="snowman abnormal-item" data-id="5" title="夏天的雪人">
+                        <div class="snowman-base"></div>
+                        <div class="snowman-head"></div>
+                    </div>
+                    <div class="tree abnormal-item" data-id="6" title="倒立的树" style="right: 20px; transform: rotate(180deg);"><div class="tree-leaves"></div><div class="tree-trunk"></div></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="controls">
+            <button class="btn" onclick="startGame()">开始游戏</button>
+            <button class="btn" onclick="resetGame()">重新开始</button>
+            <button class="btn" onclick="showHint()">提示</button>
+        </div>
+
+        <div class="message" id="message"></div>
+    </div>
+
+    <script>
+        let gameState = {
+            score: 0,
+            timeLeft: 60,
+            foundItems: new Set(),
+            totalItems: 6,
+            gameActive: false,
+            timer: null,
+            hintUsed: false
+        };
+
+        const abnormalItems = [
+            { id: 1, name: "天空中的鱼", points: 100, hint: "看看天空，有什么不应该在那里的东西吗？" },
+            { id: 2, name: "UFO飞碟", points: 150, hint: "有外星人来访问吗？" },
+            { id: 3, name: "企鹅", points: 120, hint: "这个动物出现在错误的气候环境中" },
+            { id: 4, name: "仙人掌", points: 130, hint: "沙漠植物出现在了错误的地方" },
+            { id: 5, name: "雪人", points: 140, hint: "冬天的朋友在夏天出现了" },
+            { id: 6, name: "倒立的树", points: 110, hint: "有什么东西的方向不对吗？" }
+        ];
+
+        function startGame() {
+            gameState.gameActive = true;
+            gameState.score = 0;
+            gameState.timeLeft = 60;
+            gameState.foundItems.clear();
+            gameState.hintUsed = false;
+
+            updateDisplay();
+            showMessage("游戏开始！找出所有不合理的地方！", "success");
+
+            // 重置所有元素状态
+            document.querySelectorAll('.abnormal-item').forEach(item => {
+                item.classList.remove('found');
+                item.style.pointerEvents = 'auto';
+            });
+
+            // 启动计时器
+            gameState.timer = setInterval(updateTimer, 1000);
+        }
+
+        function resetGame() {
+            clearInterval(gameState.timer);
+            gameState = {
+                score: 0,
+                timeLeft: 60,
+                foundItems: new Set(),
+                totalItems: 6,
+                gameActive: false,
+                timer: null,
+                hintUsed: false
+            };
+            
+            // 重置所有元素状态
+            document.querySelectorAll('.abnormal-item').forEach(item => {
+                item.classList.remove('found');
+                item.style.pointerEvents = 'auto';
+                item.style.opacity = '1';
+            });
+
+            updateDisplay();
+            hideMessage();
+        }
+
+        function updateTimer() {
+            gameState.timeLeft--;
+            updateDisplay();
+
+            if (gameState.timeLeft <= 0) {
+                endGame(false);
+            }
+        }
+
+        function updateDisplay() {
+            document.getElementById('score').textContent = gameState.score;
+            document.getElementById('timer').textContent = gameState.timeLeft;
+            document.getElementById('found').textContent = gameState.foundItems.size;
+        }
+
+        function showMessage(text, type) {
+            const messageEl = document.getElementById('message');
+            messageEl.textContent = text;
+            messageEl.className = `message show ${type}`;
+        }
+
+        function hideMessage() {
+            const messageEl = document.getElementById('message');
+            messageEl.className = 'message';
+        }
+
+        function endGame(won) {
+            clearInterval(gameState.timer);
+            gameState.gameActive = false;
+
+            if (won) {
+                const bonus = gameState.timeLeft * 10;
+                gameState.score += bonus;
+                updateDisplay();
+                showMessage(`恭喜！你找到了所有不合理的地方！\n总得分: ${gameState.score} (包含时间奖励: ${bonus})`, "complete");
+            } else {
+                showMessage(`时间到！你找到了 ${gameState.foundItems.size}/${gameState.totalItems} 个不合理的地方`, "error");
+            }
+        }
+
+        function showHint() {
+            if (!gameState.gameActive) {
+                showMessage("请先开始游戏！", "error");
+                return;
+            }
+
+            if (gameState.hintUsed) {
+                showMessage("提示已经使用过了！", "error");
+                return;
+            }
+
+            // 找一个还没找到的元素给提示
+            const unfoundItems = abnormalItems.filter(item => !gameState.foundItems.has(item.id));
+            
+            if (unfoundItems.length === 0) {
+                showMessage("你已经找到所有不合理的地方了！", "success");
+                return;
+            }
+
+            const randomItem = unfoundItems[Math.floor(Math.random() * unfoundItems.length)];
+            showMessage(`提示: ${randomItem.hint}`, "success");
+            gameState.score -= 20; // 使用提示扣分
+            gameState.hintUsed = true;
+            updateDisplay();
+        }
+
+        // 点击效果
+        function createClickEffect(x, y, success = false) {
+            const effect = document.createElement('div');
+            effect.className = 'click-effect';
+            effect.style.left = (x - 15) + 'px';
+            effect.style.top = (y - 15) + 'px';
+            effect.style.borderColor = success ? '#28a745' : '#dc3545';
+            
+            document.querySelector('.game-image').appendChild(effect);
+            
+            setTimeout(() => {
+                if (effect.parentNode) {
+                    effect.parentNode.removeChild(effect);
+                }
+            }, 600);
+        }
+
+        // 添加点击事件监听器
+        document.querySelector('.game-image').addEventListener('click', function(e) {
+            if (!gameState.gameActive) return;
+
+            const rect = this.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const y = e.clientY - rect.top;
+
+            // 检查是否点击了不合理元素
+            const clickedElement = e.target.closest('.abnormal-item');
+            
+            if (clickedElement && !gameState.foundItems.has(parseInt(clickedElement.dataset.id))) {
+                // 找到了一个不合理元素
+                const itemId = parseInt(clickedElement.dataset.id);
+                const item = abnormalItems.find(i => i.id === itemId);
+                
+                gameState.foundItems.add(itemId);
+                gameState.score += item.points;
+                
+                clickedElement.classList.add('found');
+                createClickEffect(x, y, true);
+                
+                showMessage(`找到了：${item.name} (+${item.points}分)`, "success");
+                
+                updateDisplay();
+                
+                // 检查是否完成游戏
+                if (gameState.foundItems.size === gameState.totalItems) {
+                    setTimeout(() => endGame(true), 1000);
+                }
+            } else {
+                // 点击错误
+                gameState.score -= 10;
+                createClickEffect(x, y, false);
+                showMessage("这里没有不合理的地方！(-10分)", "error");
+                updateDisplay();
+            }
+        });
+
+        // 初始化显示
+        updateDisplay();
+    </script>
+</body>
+</html>
